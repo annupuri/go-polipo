@@ -888,6 +888,11 @@ func (ph *ProxyHandler) handleLocal(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	if path == "/polipo/remove" {
+		ph.serveRemove(w, req)
+		return
+	}
+
 	if path == "/polipo/flush" {
 		if req.Method != http.MethodPost {
 			w.Header().Set(headerAllow, http.MethodPost)

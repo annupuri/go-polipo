@@ -274,7 +274,9 @@
 # dates, last use and freshness; /polipo/index? starts from the hosts.
 # Off by default, as in Polipo, because it shows every URL in the cache.
 # Each entry's header is read, so a recursive index of a large cache
-# takes a few seconds; a page shows at most 1000 rows.
+# takes a few seconds; a page shows at most 1000 rows.  When
+# disableConfiguration is false too, each entry has a Remove button,
+# which takes that one URL out of the cache (memory and disk).
 # disableIndexing = true
 
 # false lets a few variables be changed at run time from /polipo/config:

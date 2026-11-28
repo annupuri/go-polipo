@@ -1,5 +1,11 @@
 Unreleased: go-polipo 2.0.2:
 
+  * One URL can be removed from the cache, memory and disk, from the
+    disk cache index: with disableIndexing and disableConfiguration
+    both false, each entry in /polipo/index and
+    /polipo/recursive-index has a Remove button, which POSTs the URL to
+    the new /polipo/remove.  Removals are logged.  Polipo had no such
+    page; its status page could only discard the whole in-memory cache.
   * The size settings (diskCacheMaxSize, maxDiskCacheEntrySize,
     diskCacheTruncateSize, memoryCacheMaxEntrySize) accept commas
     between groups of digits and a unit: KB, MB, GB, TB (powers of

@@ -22,7 +22,8 @@ import (
 // Each entry's header is read to learn its URL, so a listing costs one
 // file read per entry in the host directory (or, for a short prefix and
 // the recursive index, in the whole cache). Only the first indexMaxRows
-// rows, in URL order, are shown; Polipo had no limit.
+// rows, in URL order, are shown; Polipo had no limit. When removal is
+// allowed too (see cache_remove.go), each entry has a Remove button.
 
 // indexMaxRows is the most rows one index page shows.
 const indexMaxRows = 1000
@@ -169,9 +170,9 @@ var indexPage = template.Must(template.New("index").Funcs(template.FuncMap{
 {{else if not .Rows}}<p>No entries.</p>
 {{else}}{{if gt .Total (len .Rows)}}<p>Showing the first {{len .Rows}} of {{.Total}} entries. Give a longer prefix to see the rest.</p>
 {{end}}<table border="1" cellpadding="3" cellspacing="0">
-<tr><th>URL</th><th>Size</th><th>Last-Modified</th><th>Date</th><th>Last used</th><th>Fresh</th></tr>
-{{range .Rows}}{{if .Dir}}<tr><td><tt>{{.Location}}</tt></td><td colspan="5"><a href="{{indexLink "index" .Location}}">plain</a> <a href="{{indexLink "recursive-index" .Location}}">recursive</a></td></tr>
-{{else}}<tr><td><a href="{{.Location}}"><tt>{{.Location}}</tt></a></td><td>{{if ge .Size 0}}{{.Size}}{{else}}?{{end}}</td><td>{{day .LastModified}}</td><td>{{day .Date}}</td><td>{{minute .LastUse}}</td><td>{{if .Fresh}}fresh{{else}}stale{{end}}</td></tr>
+<tr><th>URL</th><th>Size</th><th>Last-Modified</th><th>Date</th><th>Last used</th><th>Fresh</th>{{if $.CanRemove}}<th></th>{{end}}</tr>
+{{range .Rows}}{{if .Dir}}<tr><td><tt>{{.Location}}</tt></td><td colspan="{{if $.CanRemove}}6{{else}}5{{end}}"><a href="{{indexLink "index" .Location}}">plain</a> <a href="{{indexLink "recursive-index" .Location}}">recursive</a></td></tr>
+{{else}}<tr><td><a href="{{.Location}}"><tt>{{.Location}}</tt></a></td><td>{{if ge .Size 0}}{{.Size}}{{else}}?{{end}}</td><td>{{day .LastModified}}</td><td>{{day .Date}}</td><td>{{minute .LastUse}}</td><td>{{if .Fresh}}fresh{{else}}stale{{end}}</td>{{if $.CanRemove}}<td><form method="post" action="/polipo/remove"><input type="hidden" name="url" value="{{.Location}}"><input type="hidden" name="return" value="{{$.Return}}"><button type="submit">Remove</button></form></td>{{end}}</tr>
 {{end}}{{end}}</table>
 {{end}}<p><a href="/polipo/">Back</a></p>
 </body></html>
@@ -184,19 +185,21 @@ func (ph *ProxyHandler) serveIndex(w http.ResponseWriter, req *http.Request, rec
 		return
 	}
 	prefix := req.URL.RawQuery
-	title := "Index"
+	title, page := "Index", "index"
 	if recursive {
-		title = "Recursive index"
+		title, page = "Recursive index", "recursive-index"
 	}
 	if prefix != "" {
 		title += " of " + prefix
 	}
 	data := struct {
-		Title string
-		Off   bool
-		Rows  []indexEntry
-		Total int
-	}{Title: title, Off: ph.cacheManager.isDiskCacheDisabled()}
+		Title     string
+		Off       bool
+		Rows      []indexEntry
+		Total     int
+		CanRemove bool
+		Return    string // the page itself, for a removal to come back to
+	}{Title: title, Off: ph.cacheManager.isDiskCacheDisabled(), CanRemove: ph.config().canRemove(), Return: "/polipo/" + page + "?" + prefix}
 	if !data.Off {
 		data.Rows, data.Total = ph.cacheManager.indexDiskEntries(prefix, recursive, indexMaxRows)
 	}
