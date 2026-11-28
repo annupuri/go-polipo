@@ -118,7 +118,7 @@ go-polipo のテストで確かめるべき観点と、それぞれを今どの�
 | # | 観点 | 値の分類 | テスト | 抜け |
 |---|---|---|---|---|
 | P1 | 起動 | 設定ファイルなし、正しい、不正な行、知らない変数、コマンドラインの `var=val` | TestRunBadConfigFile, TestRunBadCommandLineVar, TestLoadConfig, TestParseLine* | |
-| P2 | 値の書き方 | 型ごと:bool、int(16進/8進)、時間(桁あふれを含む)、tristate、ポートの集合、リスト、引用符付き | TestSetAllKeys, TestParseLevelFormats, TestParseDuration, TestParsePortSet, TestRelaxTransparencyTristate | |
+| P2 | 値の書き方 | 型ごと:bool、int(16進/8進)、時間(桁あふれを含む)、大きさ(カンマ、SI と IEC の単位、-1、k/m/g だけ、小数、カンマの位置の誤り、桁あふれ。カンマ区切りの表示と読み戻し、設定ページ)、tristate、ポートの集合、リスト、引用符付き | TestSetAllKeys, TestParseLevelFormats, TestParseDuration, TestParseSize, TestFormatSizeSetting, TestConfigChangeSize, TestParsePortSet, TestRelaxTransparencyTristate | |
 | P3 | コマンド | `-h`、`-v`(Polipo と同じく名前順、時間は `32d` の形)、`-x` | TestRunHelp, TestRunVersion, TestEntriesSortedByName, TestFormatDuration, TestRunExpire, TestRunExpireMissingRoot | |
 | P4 | ローカルページ | トップ、config、status、flush、reload、メソッド、よその Host、クロスサイトの POST、`disableLocalInterface` | TestProxyLocalInterface, TestStatusPage, TestProxyFlushEndpoint, TestProxyReloadEndpoint, TestLocalInterfaceRefuses*, TestScenarioLocalPages | |
 | P9 | `localDocumentRoot` の下のファイル | 未設定(404)、拡張子ごとのファイル(`.pac`、`.html`、`.js`、知らない拡張子、大文字)、`index.html` のあるディレクトリ・無いディレクトリ、末尾の `/` なしのディレクトリ(301。よそのサイトへは向けない)、無いファイル、`..` や symlink でルートの外へ出る・ルートの中の symlink、GET・HEAD・ほかのメソッド(405)、`disableLocalInterface` の有無と `/polipo/`、`authCredentials`(`.pac` の GET・HEAD は不要、ほかのファイルとメソッドは必要)、よその Host、許可されていないクライアント、If-Modified-Since、Range | TestLocalDocumentRootSetting, TestLocalDocumentServed, TestLocalDocumentStaysInRoot, TestLocalDocumentAccess, TestLocalDocumentConditional | |

@@ -46,6 +46,11 @@ Any trailing `var=val` arguments override configuration file settings, e.g.
 Main configuration variables
 ----------------------------
 
+Sizes are in bytes. They may be grouped by commas (`5,368,709,120`) and
+followed by a unit: `KB`, `MB`, `GB`, `TB` are powers of 1000 and `KiB`,
+`MiB`, `GiB`, `TiB` powers of 1024 (`diskCacheMaxSize = 5GiB`). `-v` and
+`/polipo/config` show them in bytes with commas.
+
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `proxyAddress` | `127.0.0.1` | Address to listen on |

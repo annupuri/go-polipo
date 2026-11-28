@@ -1,5 +1,12 @@
 Unreleased: go-polipo 2.0.2:
 
+  * The size settings (diskCacheMaxSize, maxDiskCacheEntrySize,
+    diskCacheTruncateSize, memoryCacheMaxEntrySize) accept commas
+    between groups of digits and a unit: KB, MB, GB, TB (powers of
+    1000) or KiB, MiB, GiB, TiB (powers of 1024), as in
+    diskCacheMaxSize = 5GiB.  -v and /polipo/config show them with
+    commas.  A plain number of bytes reads as before; a value below -1,
+    which three of them used to accept, is now an error.
   * A sample logrotate configuration, logrotate/go-polipo, rotates
     logFile and accessLogFile weekly, keeps 10 compressed generations
     and signals go-polipo to reopen them (docs/INSTALL.md, 6.6).
