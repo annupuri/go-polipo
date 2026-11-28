@@ -54,17 +54,19 @@ func (cm *CacheManager) config() *Config {
 	return cm.cfg.Load()
 }
 
-// Invalidate removes whatever is cached for rawURL, from memory and disk.
-func (cm *CacheManager) Invalidate(rawURL string) {
+// Invalidate removes whatever is cached for rawURL, from memory and disk,
+// and reports whether there was anything to remove.
+func (cm *CacheManager) Invalidate(rawURL string) bool {
+	removed := false
 	if cm.memCache != nil {
-		cm.memCache.Remove(rawURL)
+		removed = cm.memCache.Remove(rawURL)
 	}
 	if cm.isDiskCacheDisabled() {
-		return
+		return removed
 	}
 	path, err := cm.CachePath(rawURL)
 	if err != nil {
-		return
+		return removed
 	}
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
@@ -73,9 +75,10 @@ func (cm *CacheManager) Invalidate(rawURL string) {
 		if !errors.Is(err, fs.ErrNotExist) {
 			logf(cm.config().LogLevel, LogWarn, "Cache invalidate warning: %s: couldn't remove %s: %v", rawURL, path, err)
 		}
-		return
+		return removed
 	}
 	cm.diskSize.Add(-size)
+	return true
 }
 
 // Lookup retrieves a cached response for the request if it exists and is fresh.
