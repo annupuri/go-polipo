@@ -379,7 +379,7 @@ func (c *Config) Entries() []ConfigEntry {
 		{keyDiskCacheMaxSize, groupDigits(c.DiskCacheMaxSize)},
 		{keyDiskCacheTruncateTime, formatDuration(c.DiskCacheTruncateTime)},
 		{keyDiskCacheTruncateSize, groupDigits(c.DiskCacheTruncateSize)},
-		{keyMemoryCacheEntries, strconv.Itoa(c.MemoryCacheEntries)},
+		{keyMemoryCacheEntries, groupDigits(int64(c.MemoryCacheEntries))},
 		{keyMemoryCacheMaxEntrySize, groupDigits(c.MemoryCacheMaxEntrySize)},
 		{keyDontCacheCookies, strconv.FormatBool(c.DontCacheCookies)},
 		{keyForbiddenFile, c.ForbiddenFile},
@@ -407,7 +407,7 @@ func (c *Config) Entries() []ConfigEntry {
 		{keyLocalDocumentRoot, c.LocalDocumentRoot},
 		{keyDisableIndexing, strconv.FormatBool(c.DisableIndexing)},
 		{keyDisableConfiguration, strconv.FormatBool(c.DisableConfiguration)},
-		{keyMaxConcurrentRequests, strconv.Itoa(c.MaxConcurrentRequests)},
+		{keyMaxConcurrentRequests, groupDigits(int64(c.MaxConcurrentRequests))},
 		{keyClientTimeout, formatDuration(c.ClientTimeout)},
 		{keyServerTimeout, formatDuration(c.ServerTimeout)},
 		{keyServerIdleTimeout, formatDuration(c.ServerIdleTimeout)},
@@ -850,7 +850,7 @@ func (c *Config) Set(key configKey, val string) error {
 		}
 		c.DontTrustVaryETag = level
 	case keyMaxConcurrentRequests:
-		limit, err := strconv.Atoi(val)
+		limit, err := parseCount(val)
 		if err != nil {
 			return fmt.Errorf("invalid maxConcurrentRequests '%s': %w", val, err)
 		}
@@ -910,7 +910,7 @@ func (c *Config) Set(key configKey, val string) error {
 		}
 		c.DiskCacheTruncateSize = size
 	case keyMemoryCacheEntries:
-		n, err := strconv.Atoi(val)
+		n, err := parseCount(val)
 		if err != nil {
 			return fmt.Errorf("invalid memoryCacheEntries '%s': %w", val, err)
 		}
@@ -970,8 +970,9 @@ var sizeUnits = map[string]int64{
 	"tib": 1 << 40,
 }
 
-// sizeNumber is the number part of a size: digits, either plain or grouped
-// by commas in threes, as groupDigits writes them.
+// sizeNumber is a whole number as a size or count setting is written:
+// digits, either plain or grouped by commas in threes, as groupDigits
+// writes them.
 var sizeNumber = regexp.MustCompile(`^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$`)
 
 // parseSize reads a size setting (diskCacheMaxSize and the other byte
@@ -999,6 +1000,19 @@ func parseSize(val string) (int64, error) {
 		return 0, fmt.Errorf("%s is too large", val)
 	}
 	return n * mult, nil
+}
+
+// parseCount reads a count setting (memoryCacheEntries,
+// maxConcurrentRequests): an integer, as strconv.Atoi reads it, whose
+// digits may be grouped by commas ("1,024"), as -v shows it.
+func parseCount(val string) (int, error) {
+	if digits := strings.TrimLeft(val, "+-"); strings.Contains(digits, ",") {
+		if !sizeNumber.MatchString(digits) {
+			return 0, fmt.Errorf("want a whole number, optionally grouped by commas in threes")
+		}
+		val = strings.ReplaceAll(val, ",", "")
+	}
+	return strconv.Atoi(val)
 }
 
 // groupDigits writes n with its digits grouped by commas in threes, as -v

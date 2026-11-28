@@ -41,7 +41,9 @@
 # and followed by a unit: KB, MB, GB and TB are powers of 1000, KiB, MiB,
 # GiB and TiB powers of 1024 (so 5GiB = 5,368,709,120 and 5GB =
 # 5,000,000,000).  A bare k, m or g, or a fraction, is an error.  -v and
-# /polipo/config show sizes in bytes with commas.
+# /polipo/config show sizes in bytes with commas, and the counts
+# memoryCacheEntries and maxConcurrentRequests with commas too; both read
+# back as shown.
 
 # diskCacheRoot = "/var/cache/polipo/"
 

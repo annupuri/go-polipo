@@ -857,10 +857,63 @@ func TestGroupDigits(t *testing.T) {
 		keyMaxDiskCacheEntrySize:   "-1",
 		keyMemoryCacheMaxEntrySize: "1,048,576",
 		keyDiskCacheTruncateSize:   "1,048,576",
-		keyMemoryCacheEntries:      "1024", // a count, not a size: no commas
+		keyMemoryCacheEntries:      "1,024",
+		keyMaxConcurrentRequests:   "100",
+		keyProxyPort:               "8123", // a port, a code and bit masks are not grouped
+		keyForbiddenRedirectCode:   "302",
+		keyLogLevel:                "0x7",
+		keyLogFilePermissions:      "0640",
 	} {
 		if shown[key] != want {
 			t.Errorf("-v shows %s = %q, want %q", key, shown[key], want)
 		}
+	}
+	// What -v shows reads back as the same configuration.
+	back := NewDefaultConfig()
+	for _, e := range c.Entries() {
+		if e.Value == redactedPassword {
+			continue
+		}
+		if err := back.Set(e.Name, e.Value); err != nil {
+			t.Errorf("Set(%s, %q) of what -v shows: %v", e.Name, e.Value, err)
+		}
+	}
+	for i, e := range back.Entries() {
+		if want := c.Entries()[i]; e != want {
+			t.Errorf("read back %s = %q, want %q", e.Name, e.Value, want.Value)
+		}
+	}
+}
+
+func TestParseCount(t *testing.T) {
+	for val, want := range map[string]int{
+		"0":          0,
+		"1024":       1024,
+		"1,024":      1024,
+		"1,000,000":  1000000,
+		"-1":         -1,
+		"-1,000":     -1000,
+		"+5":         5,
+		"999":        999,
+		"12,345,678": 12345678,
+	} {
+		if got, err := parseCount(val); err != nil || got != want {
+			t.Errorf("parseCount(%q) = %d, %v; want %d", val, got, err, want)
+		}
+	}
+	for _, val := range []string{"", "1,00", "12,3456", ",100", "1,000,", "1 000", "1.5", "1K", "big", "--1", "-,100"} {
+		if got, err := parseCount(val); err == nil {
+			t.Errorf("parseCount(%q) = %d, want an error", val, got)
+		}
+	}
+	c := NewDefaultConfig()
+	if err := c.Set(keyMemoryCacheEntries, "4,096"); err != nil || c.MemoryCacheEntries != 4096 {
+		t.Errorf("Set(memoryCacheEntries, 4,096): %v, got %d", err, c.MemoryCacheEntries)
+	}
+	if err := c.Set(keyMaxConcurrentRequests, "2,000"); err != nil || c.MaxConcurrentRequests != 2000 {
+		t.Errorf("Set(maxConcurrentRequests, 2,000): %v, got %d", err, c.MaxConcurrentRequests)
+	}
+	if err := c.Set(keyMemoryCacheEntries, "4,09"); err == nil {
+		t.Error("Set(memoryCacheEntries, 4,09) accepted a misplaced comma")
 	}
 }
