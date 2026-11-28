@@ -143,6 +143,16 @@ func (cm *CacheManager) readIndexEntry(path string, d fs.DirEntry) (indexEntry, 
 	return e, true
 }
 
+// indexPageData is what indexPage is executed with.
+type indexPageData struct {
+	Title     string
+	Off       bool // the disk cache is off
+	Rows      []indexEntry
+	Total     int    // the number of rows there are, of which Rows holds the first ones
+	CanRemove bool   // each entry gets a Remove button
+	Return    string // the page itself, for a removal to come back to
+}
+
 var indexPage = template.Must(template.New("index").Funcs(template.FuncMap{
 	"day": func(t time.Time) string {
 		if t.IsZero() {
@@ -192,14 +202,12 @@ func (ph *ProxyHandler) serveIndex(w http.ResponseWriter, req *http.Request, rec
 	if prefix != "" {
 		title += " of " + prefix
 	}
-	data := struct {
-		Title     string
-		Off       bool
-		Rows      []indexEntry
-		Total     int
-		CanRemove bool
-		Return    string // the page itself, for a removal to come back to
-	}{Title: title, Off: ph.cacheManager.isDiskCacheDisabled(), CanRemove: ph.config().canRemove(), Return: "/polipo/" + page + "?" + prefix}
+	data := indexPageData{
+		Title:     title,
+		Off:       ph.cacheManager.isDiskCacheDisabled(),
+		CanRemove: ph.config().canRemove(),
+		Return:    "/polipo/" + page + "?" + prefix,
+	}
 	if !data.Off {
 		data.Rows, data.Total = ph.cacheManager.indexDiskEntries(prefix, recursive, indexMaxRows)
 	}
