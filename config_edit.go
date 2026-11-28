@@ -44,11 +44,18 @@ var configFormChoices = map[configKey][]string{
 // maxConfigFormSize bounds the body of a POST to /polipo/config.
 const maxConfigFormSize = 64 << 10
 
+// configRow is one variable's row on configPage.
 type configRow struct {
 	Name     configKey
 	Value    string
-	Settable bool
-	Choices  []string
+	Settable bool     // shown as a field of the form
+	Choices  []string // offered in a select instead of a text field
+}
+
+// configPageData is what configPage is executed with.
+type configPageData struct {
+	Editable bool // disableConfiguration is false: the page is a form
+	Rows     []configRow
 }
 
 var configPage = template.Must(template.New("config").Parse(`<html><head><title>go-polipo Configuration</title></head>
@@ -82,10 +89,7 @@ func (ph *ProxyHandler) serveConfig(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set(headerContentType, "text/html; charset=utf-8")
 	w.Header().Set(headerCacheControl, "no-store")
-	if err := configPage.Execute(w, struct {
-		Editable bool
-		Rows     []configRow
-	}{editable, rows}); err != nil {
+	if err := configPage.Execute(w, configPageData{Editable: editable, Rows: rows}); err != nil {
 		logf(cfg.LogLevel, LogError, "Configuration page: %v", err)
 	}
 }
