@@ -54,13 +54,15 @@ type configRow struct {
 
 // configPageData is what configPage is executed with.
 type configPageData struct {
-	Editable bool // disableConfiguration is false: the page is a form
+	Version  string // buildVersion
+	Editable bool   // disableConfiguration is false: the page is a form
 	Rows     []configRow
 }
 
 var configPage = template.Must(template.New("config").Parse(`<html><head><title>go-polipo Configuration</title></head>
 <body>
 <h1>go-polipo Configuration</h1>
+<p>go-polipo version {{.Version}}</p>
 {{if .Editable}}<p>Changes take effect at once. They are not written to the configuration file, so a restart brings back its values.</p>
 <form method="post" action="/polipo/config">
 {{end}}<table border="1" cellpadding="5" cellspacing="0">
@@ -89,7 +91,7 @@ func (ph *ProxyHandler) serveConfig(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set(headerContentType, "text/html; charset=utf-8")
 	w.Header().Set(headerCacheControl, "no-store")
-	if err := configPage.Execute(w, configPageData{Editable: editable, Rows: rows}); err != nil {
+	if err := configPage.Execute(w, configPageData{Version: buildVersion(), Editable: editable, Rows: rows}); err != nil {
 		logf(cfg.LogLevel, LogError, "Configuration page: %v", err)
 	}
 }

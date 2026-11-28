@@ -48,7 +48,7 @@ func TestRunVersion(t *testing.T) {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
 	s := out.String()
-	if !strings.Contains(s, "go-polipo version "+Version) {
+	if !strings.Contains(s, "go-polipo version "+buildVersion()+"\n") {
 		t.Errorf("version line missing: %q", s)
 	}
 	if !strings.Contains(s, "proxyPort = 8123") {
