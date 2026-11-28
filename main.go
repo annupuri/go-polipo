@@ -187,7 +187,7 @@ func serve(config *Config, reopenLog func() error, accessLog io.Writer) int {
 		_ = server.Close()
 	}()
 
-	logf(config.LogLevel, LogInfo, "go-polipo version %s starting on http://%s", Version, addr)
+	logf(config.LogLevel, LogInfo, "go-polipo version %s starting on http://%s", buildVersion(), addr)
 	warnIfOpenProxy(config)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		logf(logLevel(), LogError, "Server error: %v", err)
@@ -244,7 +244,7 @@ func newServer(config *Config, addr string, handler http.Handler) *http.Server {
 }
 
 func printVersionAndConfig(w io.Writer, config *Config) {
-	fmt.Fprintf(w, "go-polipo version %s\n", Version)
+	fmt.Fprintf(w, "go-polipo version %s\n", buildVersion())
 	fmt.Fprintln(w, "Configuration variables:")
 	for _, e := range config.Entries() {
 		fmt.Fprintf(w, "  %s = %s\n", e.Name, e.Value)

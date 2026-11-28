@@ -88,7 +88,7 @@ func (ph *ProxyHandler) writeStatus(w io.Writer) {
 	}
 
 	rows := []struct{ name, value string }{
-		{"Version", Version},
+		{"Version", buildVersion()},
 		{"Mode", mode},
 		{"Running since", s.started.Format("2006-01-02 15:04:05 MST")},
 		{"Uptime", time.Since(s.started).Truncate(time.Second).String()},

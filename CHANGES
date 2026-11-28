@@ -1,5 +1,11 @@
 Unreleased: go-polipo 2.0.2:
 
+  * -v, the startup log line, /polipo/, /polipo/status and
+    /polipo/config show, after the version, the commit the binary was
+    built from and that commit's local time, as in "2.0.1 (59a5f98,
+    2026-11-29 02:31 JST)", with ", modified" when the working tree had
+    uncommitted changes.  go build records it when building in a git
+    checkout; without it the version is shown alone.
   * One URL can be removed from the cache, memory and disk, from the
     disk cache index: with disableIndexing and disableConfiguration
     both false, each entry in /polipo/index and

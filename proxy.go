@@ -879,7 +879,7 @@ func (ph *ProxyHandler) handleLocal(w http.ResponseWriter, req *http.Request) {
 <form method="post" action="/polipo/flush">
 <button type="submit">Flush disk cache</button>
 </form>
-</body></html>`, Version, index)
+</body></html>`, buildVersion(), index)
 		return
 	}
 
