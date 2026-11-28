@@ -375,12 +375,12 @@ func (c *Config) Entries() []ConfigEntry {
 		{keyDiskCacheRoot, c.DiskCacheRoot},
 		{keyNoDiskCache, strconv.FormatBool(c.NoDiskCache)},
 		{keyDiskCacheUnlinkTime, formatDuration(c.DiskCacheUnlinkTime)},
-		{keyMaxDiskCacheEntrySize, formatSizeSetting(c.MaxDiskCacheEntrySize)},
-		{keyDiskCacheMaxSize, formatSizeSetting(c.DiskCacheMaxSize)},
+		{keyMaxDiskCacheEntrySize, groupDigits(c.MaxDiskCacheEntrySize)},
+		{keyDiskCacheMaxSize, groupDigits(c.DiskCacheMaxSize)},
 		{keyDiskCacheTruncateTime, formatDuration(c.DiskCacheTruncateTime)},
-		{keyDiskCacheTruncateSize, formatSizeSetting(c.DiskCacheTruncateSize)},
+		{keyDiskCacheTruncateSize, groupDigits(c.DiskCacheTruncateSize)},
 		{keyMemoryCacheEntries, strconv.Itoa(c.MemoryCacheEntries)},
-		{keyMemoryCacheMaxEntrySize, formatSizeSetting(c.MemoryCacheMaxEntrySize)},
+		{keyMemoryCacheMaxEntrySize, groupDigits(c.MemoryCacheMaxEntrySize)},
 		{keyDontCacheCookies, strconv.FormatBool(c.DontCacheCookies)},
 		{keyForbiddenFile, c.ForbiddenFile},
 		{keyUncachableFile, c.UncachableFile},
@@ -971,7 +971,7 @@ var sizeUnits = map[string]int64{
 }
 
 // sizeNumber is the number part of a size: digits, either plain or grouped
-// by commas in threes, as formatSizeSetting writes them.
+// by commas in threes, as groupDigits writes them.
 var sizeNumber = regexp.MustCompile(`^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$`)
 
 // parseSize reads a size setting (diskCacheMaxSize and the other byte
@@ -1001,9 +1001,10 @@ func parseSize(val string) (int64, error) {
 	return n * mult, nil
 }
 
-// formatSizeSetting shows a size setting on -v and /polipo/config: the
-// number of bytes grouped by commas, which parseSize reads back.
-func formatSizeSetting(n int64) string {
+// groupDigits writes n with its digits grouped by commas in threes, as -v
+// and /polipo/config show the size settings; parseSize reads it back. A
+// negative n (only -1, for no limit) is left as it is.
+func groupDigits(n int64) string {
 	digits := strconv.FormatInt(n, 10)
 	if n < 0 {
 		return digits

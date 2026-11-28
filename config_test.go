@@ -828,7 +828,7 @@ func TestParseSize(t *testing.T) {
 	}
 }
 
-func TestFormatSizeSetting(t *testing.T) {
+func TestGroupDigits(t *testing.T) {
 	for n, want := range map[int64]string{
 		-1:         "-1",
 		0:          "0",
@@ -837,11 +837,11 @@ func TestFormatSizeSetting(t *testing.T) {
 		1048576:    "1,048,576",
 		5368709120: "5,368,709,120",
 	} {
-		if got := formatSizeSetting(n); got != want {
-			t.Errorf("formatSizeSetting(%d) = %q, want %q", n, got, want)
+		if got := groupDigits(n); got != want {
+			t.Errorf("groupDigits(%d) = %q, want %q", n, got, want)
 		}
-		if back, err := parseSize(formatSizeSetting(n)); err != nil || back != n {
-			t.Errorf("parseSize(formatSizeSetting(%d)) = %d, %v", n, back, err)
+		if back, err := parseSize(groupDigits(n)); err != nil || back != n {
+			t.Errorf("parseSize(groupDigits(%d)) = %d, %v", n, back, err)
 		}
 	}
 	c := NewDefaultConfig()
