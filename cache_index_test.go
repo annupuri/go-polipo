@@ -120,14 +120,11 @@ func TestIndexPage(t *testing.T) {
 
 	// More entries than one page shows.
 	var buf bytes.Buffer
-	if err := indexPage.Execute(&buf, struct {
-		Title     string
-		Off       bool
-		Rows      []indexEntry
-		Total     int
-		CanRemove bool
-		Return    string
-	}{"Index", false, []indexEntry{{Location: "http://example.com/a", Size: -1}}, 1500, false, ""}); err != nil {
+	if err := indexPage.Execute(&buf, indexPageData{
+		Title: "Index",
+		Rows:  []indexEntry{{Location: "http://example.com/a", Size: -1}},
+		Total: 1500,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "Showing the first 1 of 1500 entries") || !strings.Contains(buf.String(), "<td>?</td>") {
