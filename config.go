@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -374,12 +375,12 @@ func (c *Config) Entries() []ConfigEntry {
 		{keyDiskCacheRoot, c.DiskCacheRoot},
 		{keyNoDiskCache, strconv.FormatBool(c.NoDiskCache)},
 		{keyDiskCacheUnlinkTime, formatDuration(c.DiskCacheUnlinkTime)},
-		{keyMaxDiskCacheEntrySize, strconv.FormatInt(c.MaxDiskCacheEntrySize, 10)},
-		{keyDiskCacheMaxSize, strconv.FormatInt(c.DiskCacheMaxSize, 10)},
+		{keyMaxDiskCacheEntrySize, formatSizeSetting(c.MaxDiskCacheEntrySize)},
+		{keyDiskCacheMaxSize, formatSizeSetting(c.DiskCacheMaxSize)},
 		{keyDiskCacheTruncateTime, formatDuration(c.DiskCacheTruncateTime)},
-		{keyDiskCacheTruncateSize, strconv.FormatInt(c.DiskCacheTruncateSize, 10)},
+		{keyDiskCacheTruncateSize, formatSizeSetting(c.DiskCacheTruncateSize)},
 		{keyMemoryCacheEntries, strconv.Itoa(c.MemoryCacheEntries)},
-		{keyMemoryCacheMaxEntrySize, strconv.FormatInt(c.MemoryCacheMaxEntrySize, 10)},
+		{keyMemoryCacheMaxEntrySize, formatSizeSetting(c.MemoryCacheMaxEntrySize)},
 		{keyDontCacheCookies, strconv.FormatBool(c.DontCacheCookies)},
 		{keyForbiddenFile, c.ForbiddenFile},
 		{keyUncachableFile, c.UncachableFile},
@@ -885,15 +886,15 @@ func (c *Config) Set(key configKey, val string) error {
 		}
 		c.DiskCacheUnlinkTime = d
 	case keyMaxDiskCacheEntrySize:
-		size, err := strconv.ParseInt(val, 10, 64)
+		size, err := parseSize(val)
 		if err != nil {
 			return fmt.Errorf("invalid maxDiskCacheEntrySize '%s': %w", val, err)
 		}
 		c.MaxDiskCacheEntrySize = size
 	case keyDiskCacheMaxSize:
-		size, err := strconv.ParseInt(strings.TrimSpace(val), 10, 64)
-		if err != nil || size < -1 {
-			return fmt.Errorf("invalid diskCacheMaxSize '%s': want a number of bytes, or -1 for no limit", val)
+		size, err := parseSize(val)
+		if err != nil {
+			return fmt.Errorf("invalid diskCacheMaxSize '%s': %w", val, err)
 		}
 		c.DiskCacheMaxSize = size
 	case keyDiskCacheTruncateTime:
@@ -903,7 +904,7 @@ func (c *Config) Set(key configKey, val string) error {
 		}
 		c.DiskCacheTruncateTime = d
 	case keyDiskCacheTruncateSize:
-		size, err := strconv.ParseInt(val, 10, 64)
+		size, err := parseSize(val)
 		if err != nil {
 			return fmt.Errorf("invalid diskCacheTruncateSize '%s': %w", val, err)
 		}
@@ -915,7 +916,7 @@ func (c *Config) Set(key configKey, val string) error {
 		}
 		c.MemoryCacheEntries = n
 	case keyMemoryCacheMaxEntrySize:
-		size, err := strconv.ParseInt(val, 10, 64)
+		size, err := parseSize(val)
 		if err != nil {
 			return fmt.Errorf("invalid memoryCacheMaxEntrySize '%s': %w", val, err)
 		}
@@ -950,6 +951,71 @@ func parseStringList(val string) []string {
 func parseLevel(val string) (int, error) {
 	i, err := strconv.ParseInt(strings.TrimSpace(val), 0, 32)
 	return int(i), err
+}
+
+// sizeUnits are the units a size setting may end with, matched without
+// regard to case: the SI ones are powers of 1000 and the IEC ones powers of
+// 1024, as the standards define them. A bare k, m or g is refused, since
+// it could mean either.
+var sizeUnits = map[string]int64{
+	"":    1,
+	"b":   1,
+	"kb":  1000,
+	"mb":  1000 * 1000,
+	"gb":  1000 * 1000 * 1000,
+	"tb":  1000 * 1000 * 1000 * 1000,
+	"kib": 1 << 10,
+	"mib": 1 << 20,
+	"gib": 1 << 30,
+	"tib": 1 << 40,
+}
+
+// sizeNumber is the number part of a size: digits, either plain or grouped
+// by commas in threes, as formatSizeSetting writes them.
+var sizeNumber = regexp.MustCompile(`^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$`)
+
+// parseSize reads a size setting (diskCacheMaxSize and the other byte
+// counts): a whole number of bytes, which may be grouped by commas
+// ("5,368,709,120") and followed by a unit from sizeUnits ("5GiB",
+// "5 GiB", "500MB"), or -1 for no limit. Polipo took a plain integer
+// only, which still reads the same.
+func parseSize(val string) (int64, error) {
+	s := strings.TrimSpace(val)
+	if s == "-1" {
+		return -1, nil
+	}
+	i := strings.IndexFunc(s, func(r rune) bool { return (r < '0' || r > '9') && r != ',' })
+	if i < 0 {
+		i = len(s)
+	}
+	number, unit := s[:i], strings.ToLower(strings.TrimSpace(s[i:]))
+	mult, ok := sizeUnits[unit]
+	if !sizeNumber.MatchString(number) || !ok {
+		return 0, fmt.Errorf("want a whole number of bytes, optionally with commas and a unit " +
+			"(KB, MB, GB, TB: powers of 1000; KiB, MiB, GiB, TiB: powers of 1024), or -1 for no limit")
+	}
+	n, err := strconv.ParseInt(strings.ReplaceAll(number, ",", ""), 10, 64)
+	if err != nil || n > math.MaxInt64/mult {
+		return 0, fmt.Errorf("%s is too large", val)
+	}
+	return n * mult, nil
+}
+
+// formatSizeSetting shows a size setting on -v and /polipo/config: the
+// number of bytes grouped by commas, which parseSize reads back.
+func formatSizeSetting(n int64) string {
+	digits := strconv.FormatInt(n, 10)
+	if n < 0 {
+		return digits
+	}
+	var b strings.Builder
+	for i, d := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(d)
+	}
+	return b.String()
 }
 
 // formatDuration renders d the way Polipo showed a time variable on -v and

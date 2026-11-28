@@ -195,3 +195,24 @@ func TestConfigChangeConcurrent(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestConfigChangeSize: a size on the page is shown with commas, and may be
+// sent back with or without them, or with a unit.
+func TestConfigChangeSize(t *testing.T) {
+	ph := newEditableHandler()
+	ph.config().MaxDiskCacheEntrySize = 5000000
+	if body := serveOnce(ph, http.MethodGet, "/polipo/config").Body.String(); !strings.Contains(body, `<input name="maxDiskCacheEntrySize" value="5,000,000" size="40">`) {
+		t.Errorf("size not shown with commas:\n%s", body)
+	}
+	for val, want := range map[string]int64{"6,000,000": 6000000, "7000000": 7000000, "8 MiB": 8 << 20, "-1": -1} {
+		if rr := postConfig(ph, url.Values{"maxDiskCacheEntrySize": {val}}); rr.Code != http.StatusSeeOther {
+			t.Errorf("POST %q: %d %s", val, rr.Code, rr.Body.String())
+		}
+		if got := ph.config().MaxDiskCacheEntrySize; got != want {
+			t.Errorf("POST %q: maxDiskCacheEntrySize = %d, want %d", val, got, want)
+		}
+	}
+	if rr := postConfig(ph, url.Values{"maxDiskCacheEntrySize": {"8M"}}); rr.Code != http.StatusBadRequest {
+		t.Errorf("POST 8M: %d, want 400", rr.Code)
+	}
+}

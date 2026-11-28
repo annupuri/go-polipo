@@ -791,3 +791,76 @@ proxyPort = invalid_value
 		t.Error("expected error for invalid config file load")
 	}
 }
+
+func TestParseSize(t *testing.T) {
+	for val, want := range map[string]int64{
+		"0":             0,
+		"1048576":       1048576,
+		" 42 ":          42,
+		"-1":            -1,
+		"5,368,709,120": 5368709120,
+		"1,000":         1000,
+		"5GiB":          5 << 30,
+		"5 GiB":         5 << 30,
+		"5gib":          5 << 30,
+		"1KiB":          1024,
+		"1MiB":          1 << 20,
+		"2TiB":          2 << 40,
+		"1KB":           1000,
+		"500MB":         500_000_000,
+		"5 gb":          5_000_000_000,
+		"1TB":           1_000_000_000_000,
+		"1,536 MiB":     1536 << 20,
+		"7B":            7,
+	} {
+		if got, err := parseSize(val); err != nil || got != want {
+			t.Errorf("parseSize(%q) = %d, %v; want %d", val, got, err, want)
+		}
+	}
+	for _, val := range []string{
+		"", "-2", "-1GiB", "1.5GiB", "10G", "5k", "5 m", "5 PiB", "GiB", "big",
+		"1,00", "12,3456", ",100", "1,000,", "1 000",
+		"9223372036854775808", "8388608TiB", "9,999,999TB",
+	} {
+		if got, err := parseSize(val); err == nil {
+			t.Errorf("parseSize(%q) = %d, want an error", val, got)
+		}
+	}
+}
+
+func TestFormatSizeSetting(t *testing.T) {
+	for n, want := range map[int64]string{
+		-1:         "-1",
+		0:          "0",
+		999:        "999",
+		1000:       "1,000",
+		1048576:    "1,048,576",
+		5368709120: "5,368,709,120",
+	} {
+		if got := formatSizeSetting(n); got != want {
+			t.Errorf("formatSizeSetting(%d) = %q, want %q", n, got, want)
+		}
+		if back, err := parseSize(formatSizeSetting(n)); err != nil || back != n {
+			t.Errorf("parseSize(formatSizeSetting(%d)) = %d, %v", n, back, err)
+		}
+	}
+	c := NewDefaultConfig()
+	if err := c.Set(keyDiskCacheMaxSize, "5GiB"); err != nil {
+		t.Fatal(err)
+	}
+	shown := map[configKey]string{}
+	for _, e := range c.Entries() {
+		shown[e.Name] = e.Value
+	}
+	for key, want := range map[configKey]string{
+		keyDiskCacheMaxSize:        "5,368,709,120",
+		keyMaxDiskCacheEntrySize:   "-1",
+		keyMemoryCacheMaxEntrySize: "1,048,576",
+		keyDiskCacheTruncateSize:   "1,048,576",
+		keyMemoryCacheEntries:      "1024", // a count, not a size: no commas
+	} {
+		if shown[key] != want {
+			t.Errorf("-v shows %s = %q, want %q", key, shown[key], want)
+		}
+	}
+}
