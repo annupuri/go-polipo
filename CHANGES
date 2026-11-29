@@ -1,3 +1,14 @@
+Unreleased: go-polipo 2.1.1:
+
+  * "polipo -x" and the cache flush (POST /polipo/flush) no longer
+    remove entries just for being stale by HTTP freshness rules, so a
+    flush no longer empties nearly the whole cache.  As in Polipo, they
+    remove corrupt entries and entries unused for diskCacheUnlinkTime
+    or, when large, diskCacheTruncateTime, then trim to
+    diskCacheMaxSize.  A stale entry is kept to be revalidated with a
+    conditional request, or served by proxyOffline and
+    relaxTransparency.
+
 29 November 2026: go-polipo 2.1.0:
 
   * -v, the startup log line, /polipo/, /polipo/status and
