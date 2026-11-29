@@ -2,7 +2,7 @@
 
 A Go rewrite of Polipo, the caching web proxy, forked from Polipo 1.1.1
 (`jech/polipo`). The original's C sources are gone; this repository is Go only.
-In comparisons, "v1.1.x" means the original C Polipo and "v2.0.x" this rewrite
+In comparisons, "v1.1.x" means the original C Polipo and "v2.x" this rewrite
 (the binary is still called `polipo`).
 
 ## Commands
@@ -28,7 +28,7 @@ Run gofmt, vet, `make lint` and the tests before every commit.
 - go-polipo caches only `http://` traffic. HTTPS goes through CONNECT tunnels
   and is never inspected or cached.
 - PARITY_AUDIT work goes one item at a time: for each item, show a
-  v1.1.x / v2.0.x-before / v2.0.x-after comparison and get the maintainer's OK
+  v1.1.x / v2.x-before / v2.x-after comparison and get the maintainer's OK
   before starting the next one.
 
 ## Keeping files in step
