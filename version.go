@@ -6,11 +6,11 @@ import (
 	"time"
 )
 
-const Version = "2.0.1"
+const Version = "2.1.0"
 
 // buildVersion is Version followed by the commit the binary was built
 // from, as -v, the startup log and the local pages show it: for example
-// "2.0.1 (59a5f98, 2026-11-29 02:31 JST)". While unreleased changes are
+// "2.1.0 (59a5f98, 2026-11-29 02:31 JST)". While unreleased changes are
 // deployed, Version stays the same across many builds, so the commit is
 // what tells them apart.
 var buildVersion = sync.OnceValue(func() string {

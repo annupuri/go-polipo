@@ -1,4 +1,4 @@
-go-polipo (v2.0.1)
+go-polipo (v2.1.0)
 ==================
 
 **English** | [日本語](README.ja.md)
