@@ -12,7 +12,7 @@ in PARITY_AUDIT.ja.md)
 local pages, documented behaviours) vs. what the Go rewrite currently does.
 Runtime internals that Go's standard library subsumes are listed only to say so.
 **Naming:** the built binary is `polipo` either way, so the tables below say
-"v1.1.x" for the original C implementation and "v2.0.x" for this rewrite
+"v1.1.x" for the original C implementation and "v2.x" for this rewrite
 wherever the two are being compared, rather than "Polipo"/"go-polipo".
 
 This document is an inventory for triage. It proposes nothing; the "Shortlist"
