@@ -95,12 +95,13 @@ func TestRunBadCommandLineVar(t *testing.T) {
 func TestRunExpire(t *testing.T) {
 	cacheDir := t.TempDir()
 
-	// Seed one stale entry that -x should remove.
+	// Seed one entry unused for longer than diskCacheUnlinkTime (32 days),
+	// which -x should remove.
 	cfg := NewDefaultConfig()
 	cfg.DiskCacheRoot = cacheDir
 	cm := NewCacheManager(cfg)
 	writeCacheEntry(t, cm, "http://gone.example.com/x",
-		"max-age=1", timeHeader(-time.Hour), timeHeader(0), time.Time{})
+		"max-age=1", timeHeader(-40*24*time.Hour), "", time.Now().Add(-40*24*time.Hour))
 
 	var out, errBuf bytes.Buffer
 	code := run([]string{"-c", emptyConfig(t), "-x", "diskCacheRoot=" + cacheDir}, &out, &errBuf)

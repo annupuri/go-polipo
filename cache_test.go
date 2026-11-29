@@ -569,29 +569,6 @@ func TestDiskEntryTimesAreUTC(t *testing.T) {
 	}
 }
 
-// TestExpireCountsAge: `polipo -x` judges a disk entry's freshness by the
-// same age as Lookup, so an entry whose upstream Age already used up its
-// max-age is removed.
-func TestExpireCountsAge(t *testing.T) {
-	cfg := NewDefaultConfig()
-	cfg.DiskCacheRoot = t.TempDir()
-	cm := NewCacheManager(cfg)
-
-	url := "http://example.com/aged"
-	req := httptest.NewRequest(http.MethodGet, url, nil)
-	resp := mkResp("body", "Cache-Control", "max-age=60", "Age", "100", "Date", time.Now().UTC().Format(http.TimeFormat))
-	if err := storeNow(cm, req, resp); err != nil {
-		t.Fatalf("Store: %v", err)
-	}
-	stats, err := cm.Expire()
-	if err != nil {
-		t.Fatalf("Expire: %v", err)
-	}
-	if stats.Removed != 1 || fileExistsForURL(t, cm, url) {
-		t.Errorf("Expire removed %d entries; want the aged-out entry removed", stats.Removed)
-	}
-}
-
 func TestCacheInvalidAndNonGetCases(t *testing.T) {
 	cfg := NewDefaultConfig()
 	cm := NewCacheManager(cfg)
@@ -1085,7 +1062,8 @@ func TestExpire(t *testing.T) {
 	fresh := writeCacheEntry(t, cm, "http://fresh.example.com/a",
 		"max-age=3600", httpDate(0), httpDate(0), time.Time{})
 
-	// Stale by HTTP freshness: old Date, short max-age -> removed.
+	// Stale by HTTP freshness but used recently: kept, as Polipo's -x
+	// did (TestExpireKeepsStaleEntries).
 	stale := writeCacheEntry(t, cm, "http://stale.example.com/b",
 		"max-age=60", httpDate(-time.Hour), httpDate(0), time.Time{})
 
@@ -1111,24 +1089,26 @@ func TestExpire(t *testing.T) {
 	if stats.Scanned != 4 {
 		t.Errorf("Scanned = %d, want 4", stats.Scanned)
 	}
-	if stats.Removed != 3 {
-		t.Errorf("Removed = %d, want 3", stats.Removed)
+	if stats.Removed != 2 {
+		t.Errorf("Removed = %d, want 2", stats.Removed)
 	}
 	if stats.Freed <= 0 {
 		t.Errorf("Freed = %d, want > 0", stats.Freed)
 	}
 
-	if _, err := os.Stat(fresh); err != nil {
-		t.Errorf("fresh entry was removed: %v", err)
+	for _, p := range []string{fresh, stale} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s was removed: %v", p, err)
+		}
 	}
-	for _, p := range []string{stale, old, corrupt} {
+	for _, p := range []string{old, corrupt} {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Errorf("expected %s to be removed, stat err = %v", p, err)
 		}
 	}
 
 	// Emptied host directories are pruned; populated ones remain; root stays.
-	if _, err := os.Stat(filepath.Join(root, "stale.example.com")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "old.example.com")); !os.IsNotExist(err) {
 		t.Error("empty host directory should have been pruned")
 	}
 	if _, err := os.Stat(filepath.Join(root, "fresh.example.com")); err != nil {
@@ -1946,6 +1926,76 @@ func TestStoreDropsBodyThatGrowsPastLimit(t *testing.T) {
 // TestExpireTemporaryFiles: Expire leaves a temporary file that is still
 // being written alone, and removes one a crash left behind, even when its
 // content would otherwise look like a valid entry.
+// TestExpireKeepsStaleEntries checks that Expire does not remove an entry
+// for being stale by HTTP freshness rules, as Polipo's -x did not
+// (expireFile in diskcache.c looks only at when the entry was last used).
+// A stale entry with a validator is revalidated with a conditional request,
+// and any stale entry can be served by proxyOffline, relaxTransparency or
+// when the origin cannot be reached.
+func TestExpireKeepsStaleEntries(t *testing.T) {
+	root := t.TempDir()
+	cfg := NewDefaultConfig()
+	cfg.DiskCacheRoot = root
+	cm := NewCacheManager(cfg)
+
+	old := time.Now().Add(-48 * time.Hour).UTC().Format(http.TimeFormat)
+	recent := time.Now().UTC().Format(http.TimeFormat)
+	cases := []struct {
+		name   string
+		header string
+	}{
+		{"etag", "Cache-Control: max-age=60\r\nETag: \"v1\"\r\n"},
+		{"last-modified", "Last-Modified: " + old + "\r\n"},
+		{"no validator", ""}, // no lifetime at all: stale at once
+	}
+	var paths []string
+	for _, c := range cases {
+		rawURL := "http://stale.example.com/" + strings.ReplaceAll(c.name, " ", "-")
+		p, err := cm.CachePath(rawURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+			t.Fatal(err)
+		}
+		entry := "HTTP/1.1 200 OK\r\n" +
+			"Content-Type: text/plain\r\nContent-Length: 4\r\n" +
+			"Date: " + old + "\r\n" +
+			"X-Polipo-Location: " + rawURL + "\r\n" +
+			"X-Polipo-Access: " + recent + "\r\n" +
+			c.header + "\r\nbody"
+		if err := os.WriteFile(p, []byte(entry), 0600); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Open(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.ReadResponse(bufio.NewReader(f), nil)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !cm.isExpired(resp, storedBirth(resp)) {
+			t.Fatalf("%s: test entry is not stale", c.name)
+		}
+		paths = append(paths, p)
+	}
+
+	stats, err := cm.Expire()
+	if err != nil {
+		t.Fatalf("Expire: %v", err)
+	}
+	if stats.Removed != 0 {
+		t.Errorf("Removed = %d, want 0", stats.Removed)
+	}
+	for i, p := range paths {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s: stale entry was removed: %v", cases[i].name, err)
+		}
+	}
+}
+
 func TestExpireTemporaryFiles(t *testing.T) {
 	root := t.TempDir()
 	cfg := NewDefaultConfig()

@@ -304,11 +304,13 @@ type ExpireStats struct {
 	RemovedForLimit int
 }
 
-// Expire walks the disk cache and removes entries that are no longer usable:
-// corrupt files, responses that are stale by HTTP freshness rules, files
-// whose last access is older than Config.DiskCacheUnlinkTime, and large
-// files that have gone unused past DiskCacheTruncateTime (see
-// judgeExpire). Empty host directories left behind are pruned. If the cache
+// Expire walks the disk cache and removes corrupt files, files whose last
+// access is older than Config.DiskCacheUnlinkTime, and large files that have
+// gone unused past DiskCacheTruncateTime (see judgeExpire). As in Polipo, an
+// entry is not removed for being stale by HTTP freshness rules: a stale
+// entry with a validator is revalidated with a conditional request, and
+// proxyOffline, relaxTransparency and the fallback when the origin cannot be
+// reached serve stale entries as they are. Empty host directories left behind are pruned. If the cache
 // is then still over diskCacheMaxSize, the entries unused the longest are
 // removed too (trimDisk). It implements the `-x` command.
 func (cm *CacheManager) Expire() (ExpireStats, error) {
@@ -395,7 +397,6 @@ const (
 	expireKeep       expireReason = ""
 	expireAbandoned  expireReason = "abandoned"   // a partial write left behind by a crash
 	expireCorrupt    expireReason = "corrupt"     // unparseable cache file: junk
-	expireHTTPStale  expireReason = "http-stale"  // stale by HTTP freshness rules
 	expireUnlinkTime expireReason = "unlink-time" // unused for diskCacheUnlinkTime
 	expireSize       expireReason = "size"        // large and unused for diskCacheTruncateTime
 )
@@ -417,10 +418,6 @@ func (cm *CacheManager) judgeExpire(path string, info fs.FileInfo) expireReason 
 		return expireCorrupt
 	}
 	defer func() { _ = resp.Body.Close() }()
-
-	if cm.isExpired(resp, storedBirth(resp)) {
-		return expireHTTPStale
-	}
 
 	// Absolute age cap based on the last recorded use: the later of
 	// X-Polipo-Access (written when the entry was stored, or by Polipo when

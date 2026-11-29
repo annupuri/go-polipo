@@ -22,9 +22,9 @@ Features
   `Set-Cookie` responses are kept out of the cache by default (`dontCacheCookies`), responses to
   authenticated requests are cached only when explicitly shareable (RFC 9111 §3.5), and the disk
   cache can be turned off with `noDiskCache` or an empty `diskCacheRoot`.
-- **Cache Expiry**: `polipo -x` walks the on-disk cache and removes corrupt, stale
-  (per HTTP freshness), and long-untouched entries (`diskCacheUnlinkTime`, default 32d),
-  pruning emptied directories.
+- **Cache Expiry**: `polipo -x` walks the on-disk cache and removes corrupt and
+  long-untouched entries (`diskCacheUnlinkTime`, default 32d), pruning emptied
+  directories. As in Polipo, an entry that is merely stale is kept, to be revalidated.
 - **Local Web Interface**: Configuration inspection at `/polipo/config` (and, with `disableConfiguration = false`, changing a few variables there), traffic statistics since the last start (requests, cache hits and 304 revalidations, CONNECT tunnels, errors) at `/polipo/status`, plus runtime operations at `/polipo/reload` (reload `forbiddenFile`/`uncachableFile`/`forbiddenTunnelsFile`) and `/polipo/flush` (run the same disk-cache expiry as `-x`) without restarting.
   It answers only requests whose Host names this machine (an IP address, `localhost`, the
   hostname or `proxyAddress`), and refuses POSTs from other sites, so web pages cannot read
