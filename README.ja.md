@@ -3,7 +3,7 @@ go-polipo (v2.1.0)
 
 [English](README.md) | **日本語**
 
-go-polipo は、古典的なキャッシュ Web プロキシ Polipo を Go (v1.27.4) で
+go-polipo は、古典的なキャッシュ Web プロキシ Polipo を Go (v1.27.5) で
 完全に書き直した再実装です。
 
 オリジナルのシングルスレッド C 版とは異なり、go-polipo は Go ネイティブの
