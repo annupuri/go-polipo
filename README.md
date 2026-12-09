@@ -3,7 +3,7 @@ go-polipo (v2.1.0)
 
 **English** | [日本語](README.ja.md)
 
-go-polipo is a complete rewrite/re-implementation of the classic Polipo caching web proxy in Go (v1.27.4).
+go-polipo is a complete rewrite/re-implementation of the classic Polipo caching web proxy in Go (v1.27.5).
 
 Unlike the original single-threaded C version, go-polipo leverages Go's native goroutines to achieve high concurrency and performance, while resolving memory safety issues.
 
